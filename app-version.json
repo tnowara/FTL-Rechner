@@ -1,5 +1,5 @@
 {
-  "appVersion": "1.9.19",
+  "appVersion": "2.0.1",
   "lastUpdated": "2026-11-23",
-  "notes": "Dashboard zeigt gespeicherte alte Duty-Limit-Status nach neuer ON-Block-Regel korrekt an, ohne Daten zu verändern"
+  "notes": "Supabase-Login, private Benutzerkonten, Offline-Cache und automatische Synchronisierung"
 }
