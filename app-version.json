@@ -1,5 +1,5 @@
 {
-  "appVersion": "2.0.3",
+  "appVersion": "2.0.4",
   "lastUpdated": "2026-12-01",
-  "notes": "Manuelle Lizenzverwaltung, 30 Tage Trial und Offline-Freigabe"
+  "notes": "Flughafenverwaltung: Suche, Bearbeiten, Löschen, Zurücksetzen und Cache-Abgleich"
 }

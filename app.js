@@ -1025,7 +1025,7 @@ async function cloudLogout(){
   if(cloudSession?.access_token&&navigator.onLine){
     try{await cloudFetch('/auth/v1/logout',{method:'POST'})}catch{}
   }
-  cloudSession=null;cloudUser=null;licenseState=null;licenseRender();localStorage.removeItem(CLOUD_SESSION);KEY=LEGACY_KEY;
+  cloudSession=null;cloudUser=null;airportAdminReset();licenseState=null;licenseRender();localStorage.removeItem(CLOUD_SESSION);KEY=LEGACY_KEY;
   document.body.classList.add("login-required");editingId=null;currentResult=null;document.querySelectorAll("#entryView input:not([type=checkbox]), #entryView textarea").forEach(e=>{if(e.type!=="button")e.value=""});
   cloudStatus('Abgemeldet. Lokale Alt-Daten bleiben auf diesem Gerät; Konto-Daten sind getrennt gespeichert.');
   renderArchive();renderDashboard();renderStatistics();renderCalendar();
@@ -1099,7 +1099,7 @@ function cloudInit(){
   setInterval(licenseRender,15000);
   $('quickSync').onclick=()=>{cloudSync();airportRefresh()};$('cloudLogin').onclick=cloudSignIn;$('cloudRegister').onclick=cloudRegister;
   $('cloudLogout').onclick=cloudLogout;$('cloudSyncNow').onclick=cloudSync;
-  $('cloudImportLocal').onclick=cloudImportLegacy;$('airportRefresh').onclick=airportRefresh;$('airportSave').onclick=airportSave;
+  $('cloudImportLocal').onclick=cloudImportLegacy;$('airportRefresh').onclick=airportRefresh;$('airportSave').onclick=airportSave;$('airportSearch').oninput=airportRender;
   try{cloudSession=JSON.parse(localStorage.getItem(CLOUD_SESSION)||'null')}catch{}
   if(cloudSession?.user){
     cloudActivateUser(cloudSession.user);
@@ -1157,29 +1157,49 @@ async function licenseAdminList(){
 }
 
 const AIRPORT_CACHE='ftl-shared-airports-v1';
-function airportOverlay(rows){for(const x of rows)airports.set(x.i,x);calculate();renderCalendar();renderDashboard();}
+let airportBase=null, airportRows=[], airportAdmin=false, airportBusy=false;
+function airportAdminReset(){airportAdmin=false;$('airportAdminFields').hidden=true;airportRender();}
+function airportOverlay(rows){airportRows=rows;if(!airportBase)return;airports=new Map(airportBase);for(const x of rows)airports.set(x.i,x);calculate();renderCalendar();renderDashboard();airportRender();}
+function airportRender(){
+ const root=$('airportResults');if(!root)return;root.replaceChildren();
+ const q=$('airportSearch').value.trim().toLowerCase(), overrides=new Set(airportRows.map(x=>x.i));
+ const matches=q?[...airports.values()].filter(x=>[x.i,x.n,x.c].some(v=>String(v||'').toLowerCase().includes(q))).sort((a,b)=>Number(b.i.toLowerCase()===q)-Number(a.i.toLowerCase()===q)||a.i.localeCompare(b.i)):airportRows;
+ const info=document.createElement('p');info.textContent=matches.length+' Treffer'+(matches.length>50?' · erste 50 angezeigt':'')+(q?'':' · zentrale Ergänzungen');root.append(info);
+ for(const x of matches.slice(0,50)){
+ const row=document.createElement('div');row.className='license-user';const label=document.createElement('span');const central=overrides.has(x.i),standard=airportBase?.has(x.i);label.textContent=x.i+' – '+x.n+' · '+(x.c||'')+' · '+x.t+' · '+(central?(standard?'Korrigierter Standardflughafen':'Zentral hinzugefügt'):'Standarddatenbank');row.append(label);
+ if(airportAdmin){const edit=document.createElement('button');edit.type='button';edit.textContent='Bearbeiten';edit.onclick=()=>{for(const [id,key] of [['airportCode','i'],['airportName','n'],['airportCity','c'],['airportZone','t']])$(id).value=x[key]||'';$('airportCode').focus()};row.append(edit);
+ if(central){const del=document.createElement('button');del.type='button';del.textContent=standard?'Auf Standard zurücksetzen':'Löschen';del.onclick=()=>airportDelete(x.i,standard);row.append(del);}}
+ root.append(row);}
+}
 async function airportRefresh(){
- if(!cloudUser||!navigator.onLine)return;
- try{const rows=await cloudRpc('ftl_airport_list',{});localStorage.setItem(AIRPORT_CACHE,JSON.stringify(rows));airportOverlay(rows);$('airportCloudStatus').textContent='Flughafendaten aktualisiert · '+rows.length+' zentrale Ergänzungen';}
- catch(e){$('airportCloudStatus').textContent='Flughafen-Sync: '+e.message;}
+ if(!cloudUser||!navigator.onLine||airportBusy)return;airportBusy=true;const uid=cloudUser.id;
+ try{const rows=await cloudRpc('ftl_airport_list',{});if(cloudUser?.id!==uid)return;localStorage.setItem(AIRPORT_CACHE,JSON.stringify(rows));airportOverlay(rows);$('airportCloudStatus').textContent='Flughafendaten aktualisiert · '+rows.length+' zentrale Ergänzungen';
+ const admin=await cloudRpc('ftl_airport_is_admin',{});if(cloudUser?.id!==uid)return;airportAdmin=admin===true;$('airportAdminFields').hidden=!airportAdmin;airportRender();}
+ catch(e){airportAdminReset();$('airportCloudStatus').textContent='Flughafen-Sync: '+e.message;}finally{airportBusy=false;}
 }
 async function airportSave(){
+ if(!airportAdmin||!navigator.onLine||airportBusy)return;airportBusy=true;
  try{const i=$('airportCode').value.trim().toUpperCase(),n=$('airportName').value.trim(),c=$('airportCity').value.trim(),t=$('airportZone').value.trim();
- if(!/^[A-Z]{4}$/.test(i)||!n)throw Error('ICAO und Name erforderlich');new Intl.DateTimeFormat('de-DE',{timeZone:t});
- await cloudRpc('ftl_airport_save',{p_i:i,p_n:n,p_c:c,p_t:t});await airportRefresh();}
- catch(e){$('airportCloudStatus').textContent=e.message;}
+ if(!/^[A-Z]{4}$/.test(i)||!n||!t)throw Error('ICAO, Name und Zeitzone erforderlich');new Intl.DateTimeFormat('de-DE',{timeZone:t});
+ if(airports.has(i)&&!confirm(i+' zentral überschreiben?'))return;
+ await cloudRpc('ftl_airport_save',{p_i:i,p_n:n,p_c:c,p_t:t});airportBusy=false;await airportRefresh();}
+ catch(e){$('airportCloudStatus').textContent=e.message;}finally{airportBusy=false;}
+}
+async function airportDelete(i,standard){
+ if(!airportAdmin||!navigator.onLine||airportBusy)return;if(!confirm(i+(standard?' auf Standard zurücksetzen?':' zentral löschen?')))return;airportBusy=true;
+ try{await cloudRpc('ftl_airport_delete',{p_i:i});airportBusy=false;await airportRefresh();}catch(e){$('airportCloudStatus').textContent=e.message;}finally{airportBusy=false;}
 }
 
 async function init(){
   bind();cloudInit();initBlockKeypad();renderLegBlockInputs([]);updateSpecialFields();setSyncBadge('report','utc');setSyncBadge('onBlock','utc');
-  try{const data=await fetch('airports.json').then(r=>{if(!r.ok)throw new Error('airports.json');return r.json()});airports=new Map(data.map(a=>[a.i,a]));airportOverlay(JSON.parse(localStorage.getItem(AIRPORT_CACHE)||'[]'));airportRefresh()}
+  try{const data=await fetch('airports.json').then(r=>{if(!r.ok)throw new Error('airports.json');return r.json()});airportBase=new Map(data.map(a=>[a.i,a]));airportOverlay(JSON.parse(localStorage.getItem(AIRPORT_CACHE)||'[]'));airportRefresh()}
   catch(e){showStatus('DATENBANKFEHLER','danger','airports.json konnte nicht geladen werden.')}
   renderArchive();renderDashboard();renderStatistics();renderCalendar()
 }
 let deferredPrompt;
 let swRegistration=null;
 let waitingWorker=null;
-const CURRENT_APP_VERSION='2.0.3';
+const CURRENT_APP_VERSION='2.0.4';
 
 function compareVersions(a,b){
   const pa=String(a||'0').split('.').map(n=>parseInt(n,10)||0);
