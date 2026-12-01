@@ -1,5 +1,5 @@
 {
-  "appVersion": "2.0.1",
-  "lastUpdated": "2026-11-23",
-  "notes": "Supabase-Login, private Benutzerkonten, Offline-Cache und automatische Synchronisierung"
+  "appVersion": "2.0.2",
+  "lastUpdated": "2026-12-01",
+  "notes": "Login-Screen, Einstellungen, Sync-Button, berechnete Zeitzonenruhe im Kalender"
 }

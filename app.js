@@ -162,7 +162,7 @@ function previousDutyConflict(reportUtc){
 
   const previousEnd=Number.isFinite(previous.dutyEnd)?previous.dutyEnd:
     (Number.isFinite(previous.onUtc)?previous.onUtc:null);
-  const earliest=Number.isFinite(previous.earliestNextReport)?previous.earliestNextReport:null;
+  const earliest=Math.max(previous.earliestNextReport||0,zoneRestEnd(getRecords().filter(r=>r.id!==editingId),previous.id))||null;
 
   const overlap=Number.isFinite(previousEnd)&&reportUtc<previousEnd;
   const restConflict=Number.isFinite(earliest)&&reportUtc<earliest;
@@ -249,7 +249,7 @@ function calculate(){
   // User confirms that all work after ON-block falls in these categories.
   const postFlightMinutes=Math.max(0,Math.round((dutyEnd-onUtc)/60000));
   const dutyLimitRelevantMinutes=Math.round((onUtc-dutyStart)/60000);
-  const startEndDiff=Math.abs(depOff-arrOff);
+  const startEndDiff=zoneDistance(winterOffset(dep.t,year),winterOffset(arr.t,year));
   let minimumRest=arrCode===homeCode?Math.max(dutyMinutes,720):Math.max(dutyMinutes,600);
   if(startEndDiff>=4)minimumRest=Math.max(minimumRest,840);
   minimumRest+=restAdd;
@@ -506,7 +506,7 @@ function renderDashboard(){
     status.textContent=displayed.text;status.className=`dashboard-status ${displayed.cls==='danger'?'danger':displayed.cls==='warn'?'warn':'ok'}`;
     $('dashboardLastRoute').textContent=`${lastDuty.depCode||'–'} → ${lastDuty.arrCode||'–'}${lastDuty.flightRef?' · '+lastDuty.flightRef:''}`;
     $('dashboardLastDate').textContent=formatDate(lastDuty.date);
-    $('dashboardNextReport').textContent=Number.isFinite(lastDuty.earliestNextReport)?formatUtc(lastDuty.earliestNextReport):'–';
+    $('dashboardNextReport').textContent=Number.isFinite(lastDuty.earliestNextReport)?formatUtc(Math.max(lastDuty.earliestNextReport,zoneRestEnd(getRecords(),lastDuty.id))):'–';
     $('dashboardRestInfo').textContent=`Mindestruhe ${formatDuration(lastDuty.minimumRest)}`;
   }else{
     status.textContent='Noch kein Flugdienst';status.className='dashboard-status';
@@ -705,6 +705,32 @@ function dutyCalendarTimeLabel(r,date,mode){
   return `↳ läuft weiter (${mode==='utc'?'UTC':'LT'})`;
 }
 
+// Derived calendar intervals, not additional duty records. OM-A 7.5.1.3.
+function zoneDistance(a,b){const d=Math.abs(a-b)%24;return Math.min(d,24-d)}
+function winterOffset(tz,year){const offsets=[0,3,6,9].map(m=>{const ms=Date.UTC(year,m,15,12);const p=utcToZonedFields(ms,tz);return (utcFieldsToMs(p.date,p.time)-ms)/3600000});return Math.min(...offsets)}
+function zoneRestIntervals(records){
+ const duties=records.filter(isDutyRecord).filter(r=>Number.isFinite(r.reportUtc)&&Number.isFinite(r.dutyEnd)&&r.dutyEnd>=r.reportUtc).sort((a,b)=>a.reportUtc-b.reportUtc);
+ let trip=null,previous=null;const intervals=[];
+ for(const r of duties){
+  const dep=r.depTz||airports.get(r.depCode)?.t,arr=r.arrTz||airports.get(r.arrCode)?.t,home=r.homeTz||airports.get(r.homeCode)?.t;
+  if(!dep||!arr||!home){trip=null;previous=null;continue}
+  try{
+   const year=new Date(r.reportUtc).getUTCFullYear(),h=winterOffset(home,year),d=winterOffset(dep,year),a=winterOffset(arr,year);
+   const dd=zoneDistance(d,h),ad=zoneDistance(a,h),cross=zoneDistance(d,a)>=4;
+   if(!trip||trip.home!==home||dd===0|| (previous&&previous.arrCode!==r.depCode&&previous.arrTz!==dep))trip={home,max:dd,qualifies:false};
+   trip.max=Math.max(trip.max,dd,ad);trip.qualifies=trip.qualifies||cross;
+   if(ad===0){
+    if(trip.qualifies&&trip.max>=4){const hours=trip.max*8;intervals.push({id:r.id,start:r.dutyEnd,end:r.dutyEnd+hours*3600000,hours,diff:trip.max,tz:home});}
+    trip=null;
+   }
+   previous=r;
+  }catch{trip=null;previous=null}
+ }
+ return intervals;
+}
+function zoneRestEnd(records,id){return zoneRestIntervals(records).filter(x=>x.id===id).reduce((m,x)=>Math.max(m,x.end),0)}
+function zoneRestDay(x,date,mode){const tz=mode==='local'?x.tz:'UTC';const start=zonedToUtc(date,'00:00',tz);const next=zonedToUtc(dateStringFromMs(dateToUtcNoon(date)+86400000),'00:00',tz);if(x.start>=next||x.end<=start)return null;return `${utcToZonedFields(Math.max(start,x.start),tz).time}–${x.end>=next?'24:00':utcToZonedFields(x.end,tz).time}`;}
+
 function renderCalendar(){
   const month=$('calendarMonth').value||today().slice(0,7);
   const mode=$('calendarTimeMode')?.value||calendarTimeMode||'utc';
@@ -718,6 +744,8 @@ function renderCalendar(){
   const allRecords=calendarRecords();
   const calendarEntries=allRecords.filter(r=>isCalendarRecord(r)&&r.date&&r.date.startsWith(month));
   const dutyRecords=allRecords.filter(isDutyRecord);
+  const zoneRests=zoneRestIntervals(allRecords);
+  $("zoneRestNotice").textContent="Zeitzonenruhe: automatisch berechneter Soll-Zeitraum nach OM-A 7.5.1.3; Positioning ohne erfasste Route und fehlende Diensthistorie manuell prüfen.";
   const visibleDutyDates=new Set();
 
   for(let day=1;day<=daysInMonth;day++){
@@ -757,6 +785,7 @@ function renderCalendar(){
       item.onclick=()=>editCalendarEntry(r.id);
       cell.appendChild(item);
     });
+    for(const x of zoneRests){const label=zoneRestDay(x,date,mode);if(!label)continue;const item=document.createElement('button');item.type='button';item.className='calendar-item zone-rest';item.innerHTML=`<strong>Zeitzonenruhe</strong><span>${label}</span>`;item.onclick=()=>alert(`Zeitzonenruhe: ${x.diff} Zeitzonen × 8 h = ${x.hours} h\n${formatUtc(x.start)} bis ${formatUtc(x.end)}\nBerechneter Soll-Zeitraum; tatsächliche Ruhe und Positioning prüfen.`);cell.appendChild(item);}
     grid.appendChild(cell);
   }
 
@@ -986,6 +1015,7 @@ async function cloudRegister(){
   }catch(e){cloudStatus('Registrierung fehlgeschlagen: '+e.message)}
 }
 function cloudActivateUser(user){
+  document.body.classList.remove("login-required");switchView("dashboardView");
   cloudUser=user;KEY=cloudKeyForUser(user.id);
   cloudStatus('Angemeldet: '+(user.email||user.id)+' · Synchronisierung wird vorbereitet');
   renderArchive();renderDashboard();renderStatistics();renderCalendar();
@@ -996,6 +1026,7 @@ async function cloudLogout(){
     try{await cloudFetch('/auth/v1/logout',{method:'POST'})}catch{}
   }
   cloudSession=null;cloudUser=null;localStorage.removeItem(CLOUD_SESSION);KEY=LEGACY_KEY;
+  document.body.classList.add("login-required");editingId=null;currentResult=null;document.querySelectorAll("#entryView input:not([type=checkbox]), #entryView textarea").forEach(e=>{if(e.type!=="button")e.value=""});
   cloudStatus('Abgemeldet. Lokale Alt-Daten bleiben auf diesem Gerät; Konto-Daten sind getrennt gespeichert.');
   renderArchive();renderDashboard();renderStatistics();renderCalendar();
 }
@@ -1055,7 +1086,7 @@ function cloudImportLegacy(){
   cloudStatus(`${added.length} Einträge übernommen; Synchronisierung läuft.`);
 }
 function cloudInit(){
-  $('cloudLogin').onclick=cloudSignIn;$('cloudRegister').onclick=cloudRegister;
+  $('quickSync').onclick=()=>{cloudSync();airportRefresh()};$('cloudLogin').onclick=cloudSignIn;$('cloudRegister').onclick=cloudRegister;
   $('cloudLogout').onclick=cloudLogout;$('cloudSyncNow').onclick=cloudSync;
   $('cloudImportLocal').onclick=cloudImportLegacy;$('airportRefresh').onclick=airportRefresh;$('airportSave').onclick=airportSave;
   try{cloudSession=JSON.parse(localStorage.getItem(CLOUD_SESSION)||'null')}catch{}
@@ -1071,7 +1102,7 @@ function cloudInit(){
 
 
 const AIRPORT_CACHE='ftl-shared-airports-v1';
-function airportOverlay(rows){for(const x of rows)airports.set(x.i,x);calculate();}
+function airportOverlay(rows){for(const x of rows)airports.set(x.i,x);calculate();renderCalendar();renderDashboard();}
 async function airportRefresh(){
  if(!cloudUser||!navigator.onLine)return;
  try{const rows=await cloudRpc('ftl_airport_list',{});localStorage.setItem(AIRPORT_CACHE,JSON.stringify(rows));airportOverlay(rows);$('airportCloudStatus').textContent='Flughafendaten aktualisiert · '+rows.length+' zentrale Ergänzungen';}
@@ -1093,7 +1124,7 @@ async function init(){
 let deferredPrompt;
 let swRegistration=null;
 let waitingWorker=null;
-const CURRENT_APP_VERSION='2.0.1';
+const CURRENT_APP_VERSION='2.0.2';
 
 function compareVersions(a,b){
   const pa=String(a||'0').split('.').map(n=>parseInt(n,10)||0);

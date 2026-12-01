@@ -219,3 +219,5 @@
 .cloud-fields label{flex:1 1 230px;min-width:0}
 .cloud-fields input{width:100%;box-sizing:border-box}
 #cloudStatus{font-weight:600}
+
+body.login-required .tabs,body.login-required #quickSync,body.login-required main>.view:not(#settingsView),body.login-required main>.info,body.login-required #accountFields,body.login-required #cloudAccountPanel details{display:none!important}body.login-required #settingsView{display:block!important;max-width:480px;margin:8vh auto 0}body:not(.login-required) #loginFields{display:none}body.login-required #cloudAccountPanel h2{font-size:24px}.tabs{overflow-x:auto}.tabs .tab{flex:1 0 auto;padding:10px 12px}.calendar-item.zone-rest{background:rgba(255,200,87,.18);border-color:#d6a64c;color:#ffe1a0}#quickSync{font-size:22px;padding:5px 12px}

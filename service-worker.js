@@ -1,12 +1,12 @@
-const CACHE = "ftl-logbook-v2.0.1";
+const CACHE = "ftl-logbook-v2.0.2";
 const SCOPE = self.registration.scope;
 const url = path => new URL(path, SCOPE).toString();
 
 const CRITICAL_ASSETS = [
   url("./"),
   url("index.html"),
-  url("styles.css?v=2.0.1"),
-  url("app.js?v=2.0.1"),
+  url("styles.css?v=2.0.2"),
+  url("app.js?v=2.0.2"),
   url("manifest.webmanifest"),
   url("icon.svg")
 ];
