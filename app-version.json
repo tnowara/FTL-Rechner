@@ -1,5 +1,5 @@
 {
-  "appVersion": "2.0.2",
+  "appVersion": "2.0.3",
   "lastUpdated": "2026-12-01",
-  "notes": "Login-Screen, Einstellungen, Sync-Button, berechnete Zeitzonenruhe im Kalender"
+  "notes": "Manuelle Lizenzverwaltung, 30 Tage Trial und Offline-Freigabe"
 }

@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>FAI FTL Logbook</title>
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=2.0.2">
+  <link rel="stylesheet" href="styles.css?v=2.0.3">
   <link rel="apple-touch-icon" href="icon.svg">
 </head>
 <body class="login-required">
@@ -51,9 +51,9 @@
     <button id="cloudImportLocal" type="button" class="ghost">Alte lokale Daten in dieses Konto übernehmen</button>
   </div>
   <p class="muted-line">Jeder Nutzer hat ein getrenntes Logbuch. Offline-Änderungen werden bei Internetverbindung übertragen. Bitte vor der ersten Anmeldung ein JSON-Backup exportieren.</p>
-<details><summary>Flughafendatenbank</summary><p id="airportCloudStatus">Lokale Datenbank verfügbar</p><button type="button" id="airportRefresh">Flughäfen aktualisieren</button><div class="cloud-fields"><label>ICAO<input id="airportCode" maxlength="4"></label><label>Name<input id="airportName"></label><label>Stadt<input id="airportCity"></label><label>IANA Zeitzone<input id="airportZone" placeholder="Africa/Harare"></label><button type="button" id="airportSave">Zentral speichern (Admin)</button></div></details></section></section>
+<section id="licensePanel" hidden><h3>Lizenz</h3><p id="licenseStatus"></p><details id="licenseAdmin" hidden><summary>Benutzerverwaltung (Admin)</summary><button id="licenseAdminReload" type="button">Benutzer laden</button><div id="licenseUsers"></div></details></section><details><summary>Flughafendatenbank</summary><p id="airportCloudStatus">Lokale Datenbank verfügbar</p><button type="button" id="airportRefresh">Flughäfen aktualisieren</button><div class="cloud-fields"><label>ICAO<input id="airportCode" maxlength="4"></label><label>Name<input id="airportName"></label><label>Stadt<input id="airportCity"></label><label>IANA Zeitzone<input id="airportZone" placeholder="Africa/Harare"></label><button type="button" id="airportSave">Zentral speichern (Admin)</button></div></details></section></section>
 
-<section id="dashboardView" class="view active">
+<p id="licenseBanner" class="license-banner" hidden>Nur Lesezugriff · Lizenz abgelaufen oder Prüfung erforderlich. Bitte synchronisieren.</p><section id="dashboardView" class="view active">
   <section class="card dashboard-hero">
     <div>
       <div class="eyebrow">Übersicht</div>
@@ -536,7 +536,7 @@
   <p>Berechnung nach FAI-FO-OMA Kapitel 7, Issue 5, Rev. 0 vom 08.11.2024. Bei genehmigungs-, ereignis- oder nachweispflichtigen Sonderregeln zeigt die App zusätzliche Warnhinweise; sie ersetzt keine Freigabe durch Crew Control, Commander oder LBA.</p>
 </section>
 </main>
-<footer>Version 2.0.2 · lokale Speicherung mit optionaler Supabase-Synchronisierung</footer>
-<script src="app.js?v=2.0.2"></script>
+<footer>Version 2.0.3 · lokale Speicherung mit optionaler Supabase-Synchronisierung</footer>
+<script src="app.js?v=2.0.3"></script>
 </body>
 </html>

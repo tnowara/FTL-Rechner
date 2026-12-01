@@ -285,7 +285,7 @@ function calculate(){
 function clearResult(){currentResult=null;['plannedFdpValue','appliedRule','baseLimit','latestEnd','plannedMargin','woclReduction','homeTzAbsence','previousDutyCheck','dutyDuration','minimumRest','earliestNextReport'].forEach(id=>$(id).textContent='–')}
 function showStatus(title,state,msg){$('statusPill').className=`status ${state}`;$('statusPill').textContent=title;$('message').textContent=msg}
 function getRecords(){try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch{return[]}}
-function setRecords(r){
+function setRecords(r){if(!licenseRequireWrite())return;
   if(cloudUser){
     const old=new Map(getRecords().map(x=>[String(x.id),x]));
     const ids=new Set(r.map(x=>String(x.id)));
@@ -410,7 +410,7 @@ function renderLegBlockInputs(values){
 function formRecord(){
   return {id:editingId||((crypto.randomUUID&&crypto.randomUUID())||String(Date.now())),date:$('dutyDate').value,onBlockDate:$('onBlockDate').value,flightRef:$('flightRef').value.trim(),reportTime:$('reportTime').value,onBlockTime:$('onBlockTime').value,reportUtcDate:$('reportUtcDate').value,reportUtcTime:$('reportUtcTime').value,onBlockUtcDate:$('onBlockUtcDate').value,onBlockUtcTime:$('onBlockUtcTime').value,dutyEndUtcDate:$('dutyEndUtcDate').value,dutyEndUtcTime:$('dutyEndUtcTime').value,dutyEndLocalDate:$('dutyEndLocalDate').value,dutyEndLocalTime:$('dutyEndLocalTime').value,awayOver48:$('awayOver48').checked,specialRule:$('specialRule').value,specialMinutes:+$('specialMinutes').value||0,extensionRestMode:$('extensionRestMode').value,augmentedCrew:$('augmentedCrew').checked,standbyFacility:$('standbyFacility').value,reducedRestMinutes:+$('reducedRestMinutes').value||0,blockLegs:readLegBlocks().legs,blockTime:hoursMinutesLabel(readLegBlocks().total),blockMinutes:readLegBlocks().total,notes:$('notes').value.trim(),...currentResult,savedAt:new Date().toISOString()}
 }
-function saveRecord(){
+function saveRecord(){if(!licenseRequireWrite())return;
   calculate();if(!currentResult)return alert('Bitte erst gültige Angaben eingeben.');
   if(!updateBlockTotal().valid)return alert('Bitte Blockzeiten korrigieren (z. B. 130 für 1:30).');
   const rec=formRecord(),records=getRecords(),idx=records.findIndex(r=>r.id===rec.id);
@@ -443,7 +443,7 @@ function resetForm(){
   $('sectors').value='1';$('awayOver48').checked=false;$('specialRule').value='basic';$('specialMinutes').value=0;renderLegBlockInputs([]);$('notes').value='';
   reportInputMode='utc';onBlockInputMode='utc';dutyEndInputMode='utc';dutyEndManual=false;updateSpecialFields();calculate()
 }
-function deleteRecord(id){if(confirm('Diesen Datensatz wirklich löschen?')){if(editingId===id)resetForm();cloudDeletedId(id);setRecords(getRecords().filter(r=>r.id!==id));renderArchive();renderDashboard();renderStatistics();renderCalendar()}}
+function deleteRecord(id){if(!licenseRequireWrite())return;if(confirm('Diesen Datensatz wirklich löschen?')){if(editingId===id)resetForm();cloudDeletedId(id);setRecords(getRecords().filter(r=>r.id!==id));renderArchive();renderDashboard();renderStatistics();renderCalendar()}}
 function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]))}
 function recordSearchText(r){
   return [r.date,r.onBlockDate,r.flightRef,r.depCode,r.arrCode,r.homeCode,r.depName,r.arrName,r.notes,r.status,ruleName(r.specialRule||r.rule||'basic')].join(' ').toLocaleLowerCase('de');
@@ -601,7 +601,7 @@ function calendarTargetDates(){
   return datesInRange($('calendarEntryDate').value,$('calendarEntryEndDate').value);
 }
 
-function saveCalendarEntry(){
+function saveCalendarEntry(){if(!licenseRequireWrite())return;
   const dates=calendarTargetDates();
   if(!dates.length)return alert('Bitte mindestens einen Tag auswählen.');
   const type=$('calendarEntryType').value;
@@ -663,7 +663,7 @@ function editCalendarEntry(id){
   updateCalendarSelectionMode();
   window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'});
 }
-function deleteCalendarEntry(){
+function deleteCalendarEntry(){if(!licenseRequireWrite())return;
   if(!calendarEditingId)return;
   if(confirm('Diesen Kalendereintrag wirklich löschen?')){
     cloudDeletedId(calendarEditingId);setRecords(getRecords().filter(r=>r.id!==calendarEditingId));
@@ -865,7 +865,7 @@ function renderDashboardLimits(){
 }
 
 function showBackupMessage(text,state=''){const el=$('backupMessage');el.textContent=text;el.className=`backup-message ${state}`}
-async function importBackupFile(file){
+async function importBackupFile(file){if(!licenseRequireWrite())return;
   try{
     const payload=JSON.parse(await file.text());
     const imported=Array.isArray(payload)?payload:payload.records;
@@ -879,7 +879,7 @@ async function importBackupFile(file){
       const existing=getRecords(),map=new Map(existing.map(r=>[r.id,r]));
       imported.forEach(r=>{const id=r.id||`import-${Date.now()}-${Math.random()}`;map.set(id,{...r,id})});result=[...map.values()];
     }
-    result.sort((a,b)=>(a.reportUtc||0)-(b.reportUtc||0));setRecords(result);renderArchive();renderDashboard();renderStatistics();renderCalendar();showBackupMessage(`${imported.length} Datensätze erfolgreich importiert.`, 'ok');
+    if(!licenseRequireWrite())return;result.sort((a,b)=>(a.reportUtc||0)-(b.reportUtc||0));setRecords(result);renderArchive();renderDashboard();renderStatistics();renderCalendar();showBackupMessage(`${imported.length} Datensätze erfolgreich importiert.`, 'ok');
   }catch(e){showBackupMessage(`Import fehlgeschlagen: ${e.message}`,'danger')}
 }
 function downloadBlob(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
@@ -934,7 +934,7 @@ function cloudConfig(){return {url:'https://wsjwxoweewvbwiramppg.supabase.co',ke
 function cloudStatus(message){$('cloudStatus').textContent=message}
 function cloudKeyForUser(uid){return 'ftl-records-user-'+uid}
 function cloudTombKey(uid){return 'ftl-tombstones-'+uid}
-function cloudDeletedId(id){
+function cloudDeletedId(id){if(!licenseCanWrite())return;
   if(!cloudUser)return;
   const key=cloudTombKey(cloudUser.id);
   let t={};try{t=JSON.parse(localStorage.getItem(key)||'{}')}catch{}
@@ -1016,7 +1016,7 @@ async function cloudRegister(){
 }
 function cloudActivateUser(user){
   document.body.classList.remove("login-required");switchView("dashboardView");
-  cloudUser=user;KEY=cloudKeyForUser(user.id);
+  cloudUser=user;KEY=cloudKeyForUser(user.id);licenseLoad();
   cloudStatus('Angemeldet: '+(user.email||user.id)+' · Synchronisierung wird vorbereitet');
   renderArchive();renderDashboard();renderStatistics();renderCalendar();
 }
@@ -1025,7 +1025,7 @@ async function cloudLogout(){
   if(cloudSession?.access_token&&navigator.onLine){
     try{await cloudFetch('/auth/v1/logout',{method:'POST'})}catch{}
   }
-  cloudSession=null;cloudUser=null;localStorage.removeItem(CLOUD_SESSION);KEY=LEGACY_KEY;
+  cloudSession=null;cloudUser=null;licenseState=null;licenseRender();localStorage.removeItem(CLOUD_SESSION);KEY=LEGACY_KEY;
   document.body.classList.add("login-required");editingId=null;currentResult=null;document.querySelectorAll("#entryView input:not([type=checkbox]), #entryView textarea").forEach(e=>{if(e.type!=="button")e.value=""});
   cloudStatus('Abgemeldet. Lokale Alt-Daten bleiben auf diesem Gerät; Konto-Daten sind getrennt gespeichert.');
   renderArchive();renderDashboard();renderStatistics();renderCalendar();
@@ -1045,6 +1045,14 @@ async function cloudSync(){
   cloudBusy=true;
   try{
     const userId=cloudUser.id;
+    await licenseRefresh();
+    if(cloudUser?.id!==userId)return;
+    if(!licenseCanWrite()){
+      const remote=await cloudRpc('ftl_read_snapshot',{});
+      if(cloudUser?.id!==userId)return;
+      if(!localStorage.getItem('ftl-dirty-'+userId)){cloudStore(remote.records||[],remote.tombstones||{},Number(remote.revision||0));}
+      cloudStatus('Nur Lesezugriff · lokale Änderungen bleiben erhalten.');return;
+    }
     const local=cloudPrepareRecords(getRecords());
     let tombs=cloudTombs();
     // The server decides revision atomically; retries merge after conflict.
@@ -1057,6 +1065,7 @@ async function cloudSync(){
       const merged=cloudMerge(cloudPrepareRecords(getRecords()),remoteData.records||[],cloudTombs(),remoteData.tombstones||{});
       const before=localStorage.getItem(KEY), beforeTombs=JSON.stringify(cloudTombs());
       if(JSON.stringify(merged.records)===JSON.stringify(remoteData.records||[])&&JSON.stringify(merged.tombstones)===JSON.stringify(remoteData.tombstones||{})){cloudStore(merged.records,merged.tombstones,remoteRevision);cloudStatus('Synchronisiert');return;}
+      if(!licenseCanWrite())return;
       const updated=await cloudRpc('ftl_write_snapshot',{
         expected_revision:remoteRevision,new_records:merged.records,new_tombstones:merged.tombstones
       });
@@ -1075,7 +1084,7 @@ async function cloudSync(){
 function queueCloudSync(){
   clearTimeout(cloudTimer);cloudTimer=setTimeout(cloudSync,1200);
 }
-function cloudImportLegacy(){
+function cloudImportLegacy(){if(!licenseRequireWrite())return;
   if(!cloudUser)return cloudStatus('Bitte zuerst anmelden.');
   let legacy=[];try{legacy=JSON.parse(localStorage.getItem(LEGACY_KEY)||'[]')}catch{}
   if(!legacy.length)return cloudStatus('Keine alten lokalen Einträge vorhanden.');
@@ -1086,6 +1095,8 @@ function cloudImportLegacy(){
   cloudStatus(`${added.length} Einträge übernommen; Synchronisierung läuft.`);
 }
 function cloudInit(){
+  $('licenseAdminReload').onclick=licenseAdminList;
+  setInterval(licenseRender,15000);
   $('quickSync').onclick=()=>{cloudSync();airportRefresh()};$('cloudLogin').onclick=cloudSignIn;$('cloudRegister').onclick=cloudRegister;
   $('cloudLogout').onclick=cloudLogout;$('cloudSyncNow').onclick=cloudSync;
   $('cloudImportLocal').onclick=cloudImportLegacy;$('airportRefresh').onclick=airportRefresh;$('airportSave').onclick=airportSave;
@@ -1100,6 +1111,50 @@ function cloudInit(){
   setInterval(()=>{if(cloudUser&&navigator.onLine){cloudSync();airportRefresh()}},60000);
 }
 
+
+
+let licenseState=null;
+const LICENSE_WINDOW=30*86400000;
+function licenseKey(){return 'ftl-license-v1-'+cloudUser?.id;}
+function licenseCanWrite(){
+  if(!cloudUser||!licenseState||licenseState.uid!==cloudUser.id)return false;
+  const now=Date.now();
+  return ['trial','active','lifetime'].includes(licenseState.status)&&now>=licenseState.checkedAt&&now<licenseState.offlineUntil&&(!licenseState.expiresAt||now<licenseState.expiresAt);
+}
+function licenseRequireWrite(){if(licenseCanWrite())return true;alert('Keine gültige Lizenz. Lesen und Exportieren bleiben möglich. Bitte online synchronisieren oder den Administrator kontaktieren.');return false;}
+function licenseLoad(){try{licenseState=JSON.parse(localStorage.getItem(licenseKey())||'null')}catch{licenseState=null}licenseRender();}
+function licenseRender(){
+  const can=licenseCanWrite();document.body.classList.toggle('license-readonly',!!cloudUser&&!can);
+  const state=licenseState;
+  $('licensePanel').hidden=!cloudUser;
+  $('licenseAdmin').hidden=!(cloudUser&&state?.admin&&navigator.onLine&&can);
+  const label={trial:'Testlizenz',active:'Aktiv',lifetime:'Lifetime',expired:'Abgelaufen',suspended:'Gesperrt',pending:'Freischaltung ausstehend'};
+  $('licenseStatus').textContent=state?(label[state.status]||state.status)+(state.expiresAt?' · bis '+new Date(state.expiresAt).toLocaleString('de-DE'):'')+(can?' · Bearbeitung möglich':' · Nur Lesezugriff'):'Lizenzprüfung erforderlich · Nur Lesezugriff';
+  $('licenseBanner').hidden=!cloudUser||can;
+  for(const id of ['saveBtn','saveCalendarEntryBtn','deleteCalendarEntryBtn','backupImportBtn','cloudImportLocal','newDutyBtn','newCalendarEntryBtn'])$(id).disabled=!can;
+}
+async function licenseRefresh(){
+  const uid=cloudUser?.id;if(!uid)return;
+  const data=await cloudRpc('ftl_license_status',{});
+  if(cloudUser?.id!==uid)return;
+  const checkedAt=Date.now(), expiresAt=data.expires_at?Date.parse(data.expires_at):null;
+  const remaining=expiresAt===null?LICENSE_WINDOW:Math.max(0,expiresAt-Date.parse(data.server_now));
+  licenseState={uid,status:data.status,admin:!!data.admin,checkedAt,expiresAt:expiresAt===null?null:checkedAt+remaining,offlineUntil:checkedAt+Math.min(LICENSE_WINDOW,remaining)};
+  localStorage.setItem(licenseKey(),JSON.stringify(licenseState));licenseRender();
+}
+async function licenseAdminList(){
+  const root=$('licenseUsers');root.replaceChildren();
+  try{const rows=await cloudRpc('ftl_license_admin_list',{});
+    for(const u of rows){
+      const row=document.createElement('div');row.className='license-user';
+      const title=document.createElement('p');title.textContent=(u.email||u.user_id)+' · '+u.status+(u.expires_at?' · '+new Date(u.expires_at).toLocaleString('de-DE'):'');row.append(title);
+      const select=document.createElement('select');for(const status of ['trial','active','lifetime','suspended','pending']){const opt=document.createElement('option');opt.value=status;opt.textContent=status;select.append(opt)}select.value=u.status==='expired'?'active':u.status;
+      const date=document.createElement('input');date.type='date';date.value=u.expires_at?u.expires_at.slice(0,10):new Date(Date.now()+365*86400000).toISOString().slice(0,10);
+      const save=document.createElement('button');save.type='button';save.textContent='Lizenz speichern';save.onclick=async()=>{try{if(!confirm('Lizenz für '+(u.email||u.user_id)+' ändern?'))return;save.disabled=true;await cloudRpc('ftl_license_admin_set',{p_uid:u.user_id,p_status:select.value,p_expires:['trial','active'].includes(select.value)?new Date(date.value+'T23:59:59Z').toISOString():null});await licenseAdminList();await cloudSync()}catch(e){alert(e.message)}finally{save.disabled=false}};
+      row.append(select,date,save);root.append(row);
+    }
+  }catch(e){root.textContent=e.message;}
+}
 
 const AIRPORT_CACHE='ftl-shared-airports-v1';
 function airportOverlay(rows){for(const x of rows)airports.set(x.i,x);calculate();renderCalendar();renderDashboard();}
@@ -1124,7 +1179,7 @@ async function init(){
 let deferredPrompt;
 let swRegistration=null;
 let waitingWorker=null;
-const CURRENT_APP_VERSION='2.0.2';
+const CURRENT_APP_VERSION='2.0.3';
 
 function compareVersions(a,b){
   const pa=String(a||'0').split('.').map(n=>parseInt(n,10)||0);
