@@ -1,5 +1,1 @@
-{
-  "appVersion": "2.0.4",
-  "lastUpdated": "2026-12-01",
-  "notes": "Flughafenverwaltung: Suche, Bearbeiten, Löschen, Zurücksetzen und Cache-Abgleich"
-}
+{"appVersion": "2.1.1", "lastUpdated": "2026-12-13", "notes": "Spesenabrechnung: Testversion mit Excel-Export und Kontrollausdruck"}

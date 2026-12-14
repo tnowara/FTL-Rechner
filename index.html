@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>FAI FTL Logbook</title>
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=2.0.4">
+  <link rel="stylesheet" href="styles.css?v=2.1.1">
   <link rel="apple-touch-icon" href="icon.svg">
 </head>
 <body class="login-required">
@@ -27,6 +27,7 @@
   <button class="tab" data-view="entryView">Eingabe</button>
   <button class="tab" data-view="statisticsView">Statistik</button>
   <button class="tab" data-view="archiveView">Archiv</button>
+  <button class="tab" data-view="expenseView">Spesen</button>
   <button class="tab" data-view="settingsView">Einstellungen</button>
 </nav>
 <div id="updateStatus" class="update-status hidden" role="status" aria-live="polite">
@@ -35,7 +36,7 @@
 </div>
 
 
-<main>
+<main><section id="expenseView" class="view"><section class="card"><h2>Spesenabrechnung (UTC)</h2><label>Monat<input type="month" id="expenseMonth"></label><label>Name<input id="expenseName"></label><label>3-Letter-Code<input id="expenseCode" maxlength="3"></label><p>Fehlende Reisegrenzen und Länder bitte prüfen. Jahresvorlage unter Einstellungen verwalten.</p><div id="expenseWarnings"></div><div style="overflow:auto"><table id="expenseTable"><thead><tr><th>Datum</th><th>Beginn</th><th>Ende</th><th>Land</th><th>Layover</th><th>Frühstück</th><th>Mittagessen</th><th>Abendessen</th></tr></thead><tbody></tbody></table></div><label>Telefonkosten (€)<input id="expensePhone" type="number" min="0" step="0.01" value="20"></label><button id="expenseReset" type="button">Manuelle Tageskorrekturen zurücksetzen</button><button id="expenseExport" type="button">Excel exportieren</button><button id="expensePrint" type="button">PDF-Kontrollübersicht drucken</button><p>Offizielles PDF: Excel öffnen, neu berechnen und als PDF exportieren.</p></section></section>
 <section id="settingsView" class="view"><section class="card" id="cloudAccountPanel">
   <h2>Cloud-Synchronisierung · Supabase</h2>
   <p id="cloudStatus" role="status">Noch nicht eingerichtet. Lokale Daten bleiben erhalten.</p>
@@ -51,7 +52,7 @@
     <button id="cloudImportLocal" type="button" class="ghost">Alte lokale Daten in dieses Konto übernehmen</button>
   </div>
   <p class="muted-line">Jeder Nutzer hat ein getrenntes Logbuch. Offline-Änderungen werden bei Internetverbindung übertragen. Bitte vor der ersten Anmeldung ein JSON-Backup exportieren.</p>
-<section id="licensePanel" hidden><h3>Lizenz</h3><p id="licenseStatus"></p><details id="licenseAdmin" hidden><summary>Benutzerverwaltung (Admin)</summary><button id="licenseAdminReload" type="button">Benutzer laden</button><div id="licenseUsers"></div></details></section><details><summary>Flughafendatenbank</summary><p id="airportCloudStatus">Lokale Datenbank verfügbar</p><button type="button" id="airportRefresh">Flughäfen aktualisieren</button><label>Flughafen suchen<input id="airportSearch" placeholder="ICAO, Name oder Stadt"></label><div id="airportResults"></div><div id="airportAdminFields" class="cloud-fields" hidden><label>ICAO<input id="airportCode" maxlength="4"></label><label>Name<input id="airportName"></label><label>Stadt<input id="airportCity"></label><label>IANA Zeitzone<input id="airportZone" placeholder="Africa/Harare"></label><button type="button" id="airportSave">Zentral speichern (Admin)</button></div></details></section></section>
+<details><summary>Spesen – Jahresvorlage</summary><p>Original-XLSX für das jeweilige Jahr importieren (lokal auf diesem Gerät). Nur kompatible Tabellenstruktur.</p><label>Jahr<input id="expenseTemplateYear" type="number" min="2026" max="2099"></label><input id="expenseTemplateFile" type="file" accept=".xlsx"><button id="expenseTemplateImport" type="button">Vorlage speichern</button><p id="expenseTemplateStatus"></p></details><section id="licensePanel" hidden><h3>Lizenz</h3><p id="licenseStatus"></p><details id="licenseAdmin" hidden><summary>Benutzerverwaltung (Admin)</summary><button id="licenseAdminReload" type="button">Benutzer laden</button><div id="licenseUsers"></div></details></section><details><summary>Flughafendatenbank</summary><p id="airportCloudStatus">Lokale Datenbank verfügbar</p><button type="button" id="airportRefresh">Flughäfen aktualisieren</button><label>Flughafen suchen<input id="airportSearch" placeholder="ICAO, Name oder Stadt"></label><div id="airportResults"></div><div id="airportAdminFields" class="cloud-fields" hidden><label>ICAO<input id="airportCode" maxlength="4"></label><label>Name<input id="airportName"></label><label>Stadt<input id="airportCity"></label><label>IANA Zeitzone<input id="airportZone" placeholder="Africa/Harare"></label><button type="button" id="airportSave">Zentral speichern (Admin)</button></div></details></section></section>
 
 <p id="licenseBanner" class="license-banner" hidden>Nur Lesezugriff · Lizenz abgelaufen oder Prüfung erforderlich. Bitte synchronisieren.</p><section id="dashboardView" class="view active">
   <section class="card dashboard-hero">
@@ -378,7 +379,7 @@
           <input id="awayOver48" type="checkbox" hidden>
         </div>
 
-        <label>Notiz<textarea id="notes" rows="3" placeholder="Besonderheiten, Crew Control, Delay …"></textarea></label>
+        <fieldset><legend>Spesen (UTC)</legend><label>OFF-Block EDDN<input type="datetime-local" id="expenseOff"></label><label>Reiseart<select id="expenseMode"><option value="flight">Flug</option><option value="proceeding">Proceeding</option></select></label><label>Zielland (optional)<select id="expenseCountry"></select></label><label><input type="checkbox" id="expenseFuel"> Ziel ist nur Tankstopp</label><label>Weitere besuchte Länder (UTC, je Zeile YYYY-MM-DDTHH:MM;Land, keine Tankstopps)<textarea id="expenseVisits"></textarea></label></fieldset><label>Notiz<textarea id="notes" rows="3" placeholder="Besonderheiten, Crew Control, Delay …"></textarea></label>
       </div>
     </section>
   </section>
@@ -536,7 +537,7 @@
   <p>Berechnung nach FAI-FO-OMA Kapitel 7, Issue 5, Rev. 0 vom 08.11.2024. Bei genehmigungs-, ereignis- oder nachweispflichtigen Sonderregeln zeigt die App zusätzliche Warnhinweise; sie ersetzt keine Freigabe durch Crew Control, Commander oder LBA.</p>
 </section>
 </main>
-<footer>Version 2.0.4 · lokale Speicherung mit optionaler Supabase-Synchronisierung</footer>
-<script src="app.js?v=2.0.4"></script>
+<footer>Version 2.1.1 · lokale Speicherung mit optionaler Supabase-Synchronisierung</footer>
+<script src="expenses.js?v=2.1.1"></script><script src="app.js?v=2.1.1"></script>
 </body>
 </html>

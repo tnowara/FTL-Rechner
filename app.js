@@ -408,7 +408,7 @@ function renderLegBlockInputs(values){
   updateBlockTotal();
 }
 function formRecord(){
-  return {id:editingId||((crypto.randomUUID&&crypto.randomUUID())||String(Date.now())),date:$('dutyDate').value,onBlockDate:$('onBlockDate').value,flightRef:$('flightRef').value.trim(),reportTime:$('reportTime').value,onBlockTime:$('onBlockTime').value,reportUtcDate:$('reportUtcDate').value,reportUtcTime:$('reportUtcTime').value,onBlockUtcDate:$('onBlockUtcDate').value,onBlockUtcTime:$('onBlockUtcTime').value,dutyEndUtcDate:$('dutyEndUtcDate').value,dutyEndUtcTime:$('dutyEndUtcTime').value,dutyEndLocalDate:$('dutyEndLocalDate').value,dutyEndLocalTime:$('dutyEndLocalTime').value,awayOver48:$('awayOver48').checked,specialRule:$('specialRule').value,specialMinutes:+$('specialMinutes').value||0,extensionRestMode:$('extensionRestMode').value,augmentedCrew:$('augmentedCrew').checked,standbyFacility:$('standbyFacility').value,reducedRestMinutes:+$('reducedRestMinutes').value||0,blockLegs:readLegBlocks().legs,blockTime:hoursMinutesLabel(readLegBlocks().total),blockMinutes:readLegBlocks().total,notes:$('notes').value.trim(),...currentResult,savedAt:new Date().toISOString()}
+  return {...expenseFields(),id:editingId||((crypto.randomUUID&&crypto.randomUUID())||String(Date.now())),date:$('dutyDate').value,onBlockDate:$('onBlockDate').value,flightRef:$('flightRef').value.trim(),reportTime:$('reportTime').value,onBlockTime:$('onBlockTime').value,reportUtcDate:$('reportUtcDate').value,reportUtcTime:$('reportUtcTime').value,onBlockUtcDate:$('onBlockUtcDate').value,onBlockUtcTime:$('onBlockUtcTime').value,dutyEndUtcDate:$('dutyEndUtcDate').value,dutyEndUtcTime:$('dutyEndUtcTime').value,dutyEndLocalDate:$('dutyEndLocalDate').value,dutyEndLocalTime:$('dutyEndLocalTime').value,awayOver48:$('awayOver48').checked,specialRule:$('specialRule').value,specialMinutes:+$('specialMinutes').value||0,extensionRestMode:$('extensionRestMode').value,augmentedCrew:$('augmentedCrew').checked,standbyFacility:$('standbyFacility').value,reducedRestMinutes:+$('reducedRestMinutes').value||0,blockLegs:readLegBlocks().legs,blockTime:hoursMinutesLabel(readLegBlocks().total),blockMinutes:readLegBlocks().total,notes:$('notes').value.trim(),...currentResult,savedAt:new Date().toISOString()}
 }
 function saveRecord(){if(!licenseRequireWrite())return;
   calculate();if(!currentResult)return alert('Bitte erst gültige Angaben eingeben.');
@@ -423,7 +423,7 @@ function saveRecord(){if(!licenseRequireWrite())return;
 function setEditing(on){$('editBanner').classList.toggle('hidden',!on);$('saveBtn').textContent=on?'Änderungen speichern':'Datensatz speichern'}
 function switchView(id){document.querySelectorAll('.tab,.view').forEach(x=>x.classList.remove('active'));document.querySelector(`.tab[data-view="${id}"]`).classList.add('active');$(id).classList.add('active')}
 function editRecord(id){
-  const r=getRecords().find(x=>x.id===id);if(!r)return;editingId=id;setEditing(true);
+  const r=getRecords().find(x=>x.id===id);if(!r)return;editingId=id;setEditing(true);expenseLoadFields(r);
   $('flightRef').value=r.flightRef||'';$('departureIcao').value=r.depCode||'';$('arrivalIcao').value=r.arrCode||'';$('homeBaseIcao').value=r.homeCode||'EDDN';$('sectors').value=r.sectors||1;
   $('reportUtcDate').value=r.reportUtcDate||datePartsUtc(r.reportUtc).date;$('reportUtcTime').value=r.reportUtcTime||datePartsUtc(r.reportUtc).time;
   $('onBlockUtcDate').value=r.onBlockUtcDate||datePartsUtc(r.onUtc).date;$('onBlockUtcTime').value=r.onBlockUtcTime||datePartsUtc(r.onUtc).time;
@@ -438,7 +438,7 @@ function editRecord(id){
   reportInputMode='utc';onBlockInputMode='utc';dutyEndInputMode='utc';dutyEndManual=true;updateSpecialFields();switchView('entryView');calculate();window.scrollTo({top:0,behavior:'smooth'})
 }
 function resetForm(){
-  editingId=null;setEditing(false);$('dutyDate').value=today();$('onBlockDate').value=today();$('flightRef').value='';$('departureIcao').value='';$('arrivalIcao').value='';$('homeBaseIcao').value='EDDN';$('reportTime').value='15:00';$('onBlockTime').value='03:00';
+  editingId=null;setEditing(false);expenseLoadFields({});$('dutyDate').value=today();$('onBlockDate').value=today();$('flightRef').value='';$('departureIcao').value='';$('arrivalIcao').value='';$('homeBaseIcao').value='EDDN';$('reportTime').value='15:00';$('onBlockTime').value='03:00';
   ['reportUtcDate','reportUtcTime','onBlockUtcDate','onBlockUtcTime','dutyEndUtcDate','dutyEndUtcTime','dutyEndLocalDate','dutyEndLocalTime'].forEach(id=>$(id).value='');
   $('sectors').value='1';$('awayOver48').checked=false;$('specialRule').value='basic';$('specialMinutes').value=0;renderLegBlockInputs([]);$('notes').value='';
   reportInputMode='utc';onBlockInputMode='utc';dutyEndInputMode='utc';dutyEndManual=false;updateSpecialFields();calculate()
@@ -923,7 +923,7 @@ function bind(){
   $('saveCalendarEntryBtn').onclick=saveCalendarEntry;
   $('deleteCalendarEntryBtn').onclick=deleteCalendarEntry;$('openArchiveBtn').onclick=()=>{switchView('archiveView');renderArchive()};$('openStatisticsBtn').onclick=()=>{switchView('statisticsView');renderStatistics()};$('statisticsDate').addEventListener('change',renderStatistics);$('archiveBackupBtn').onclick=()=>{switchView('dashboardView');setTimeout(()=>$('backupExportBtn').scrollIntoView({behavior:'smooth',block:'center'}),50)};
   $('backupExportBtn').onclick=exportBackup;$('backupImportBtn').onclick=()=>$('backupFileInput').click();$('backupFileInput').addEventListener('change',e=>{const f=e.target.files?.[0];if(f)importBackupFile(f);e.target.value=''})
-  document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{switchView(t.dataset.view);if(t.dataset.view==='archiveView')renderArchive();if(t.dataset.view==='statisticsView')renderStatistics();if(t.dataset.view==='calendarView')renderCalendar()})
+  document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{switchView(t.dataset.view);if(t.dataset.view==='archiveView')renderArchive();if(t.dataset.view==='statisticsView')renderStatistics();if(t.dataset.view==='calendarView')renderCalendar();if(t.dataset.view==='expenseView')expenseRender()})
 }
 
 // Supabase cloud sync: per-user local cache + server-side compare-and-swap.
@@ -1046,6 +1046,8 @@ async function cloudSync(){
   try{
     const userId=cloudUser.id;
     await licenseRefresh();
+    if(cloudUser?.id!==userId)return;
+    try{await exSync()}catch(e){$("expenseWarnings").textContent="Spesen-Sync: "+e.message;console.warn(e);}
     if(cloudUser?.id!==userId)return;
     if(!licenseCanWrite()){
       const remote=await cloudRpc('ftl_read_snapshot',{});
@@ -1199,7 +1201,7 @@ async function init(){
 let deferredPrompt;
 let swRegistration=null;
 let waitingWorker=null;
-const CURRENT_APP_VERSION='2.0.4';
+const CURRENT_APP_VERSION='2.1.1';
 
 function compareVersions(a,b){
   const pa=String(a||'0').split('.').map(n=>parseInt(n,10)||0);
